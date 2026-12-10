@@ -73,16 +73,18 @@ func InitDB(dbPath string) (*sql.DB, error) {
 	return db, nil
 }
 
-// function to increment user count of swear in database
-func incrementSwearCount(ctx context.Context, db *sql.DB, userID int64) error {
-	_, err := db.ExecContext(ctx, `
+// incrementSwearCount adds the words from one message and returns the new
+// total atomically, so concurrent messages get distinct achievement ranges.
+func incrementSwearCount(ctx context.Context, db *sql.DB, userID int64, words int) (int, error) {
+	var count int
+	err := db.QueryRowContext(ctx, `
         INSERT INTO users (user_id, swear_count)
-        VALUES (?, 1)
+        VALUES (?, ?)
         ON CONFLICT(user_id)
-        DO UPDATE SET swear_count = swear_count + 1
-    `, userID)
-
-	return err
+        DO UPDATE SET swear_count = swear_count + excluded.swear_count
+        RETURNING swear_count
+    `, userID, words).Scan(&count)
+	return count, err
 }
 
 // resetSwearCount also initializes users who do not have a count yet.

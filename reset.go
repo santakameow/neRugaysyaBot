@@ -18,14 +18,14 @@ func handleResetCount(ctx context.Context, db *sql.DB, ownerID int64, message *t
 
 	args := strings.Fields(message.Text)
 	if len(args) != 2 {
-		return "Usage: /resetcount <user_id>", nil
+		return "Укажи ID пользователя: /resetcount <user_id>", nil
 	}
 	userID, err := strconv.ParseInt(args[1], 10, 64)
 	if err != nil || userID <= 0 {
-		return "Please provide a valid positive Telegram user ID.", nil
+		return "ID пользователя должен быть положительным целым числом.", nil
 	}
 	if err := resetSwearCount(ctx, db, userID); err != nil {
 		return "", err
 	}
-	return fmt.Sprintf("Swear count reset to 0 for user %d.", userID), nil
+	return fmt.Sprintf("Счётчик мата пользователя %d сброшен до нуля.", userID), nil
 }

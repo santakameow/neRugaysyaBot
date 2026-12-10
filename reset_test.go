@@ -31,21 +31,21 @@ func TestResetCount(t *testing.T) {
 		{"nil message", ownerID, nil, "", 1},
 		{"nil sender", ownerID, &telego.Message{Text: "/resetcount 42"}, "", 1},
 		{"sender chat", ownerID, &telego.Message{From: &telego.User{ID: ownerID}, SenderChat: &telego.Chat{ID: -123}, Text: "/resetcount 42"}, "", 1},
-		{"missing argument", ownerID, &telego.Message{From: &telego.User{ID: ownerID}, Text: "/resetcount"}, "Usage:", 1},
-		{"extra argument", ownerID, &telego.Message{From: &telego.User{ID: ownerID}, Text: "/resetcount 42 43"}, "Usage:", 1},
-		{"invalid id", ownerID, &telego.Message{From: &telego.User{ID: ownerID}, Text: "/resetcount abc"}, "Please provide", 1},
-		{"zero id", ownerID, &telego.Message{From: &telego.User{ID: ownerID}, Text: "/resetcount 0"}, "Please provide", 1},
-		{"negative id", ownerID, &telego.Message{From: &telego.User{ID: ownerID}, Text: "/resetcount -42"}, "Please provide", 1},
-		{"overflow", ownerID, &telego.Message{From: &telego.User{ID: ownerID}, Text: "/resetcount 99999999999999999999"}, "Please provide", 1},
-		{"reset", ownerID, &telego.Message{From: &telego.User{ID: ownerID}, Text: "/resetcount 42"}, "Swear count reset", 0},
-		{"bot mention", ownerID, &telego.Message{From: &telego.User{ID: ownerID}, Text: "/resetcount@mybot 42"}, "Swear count reset", 0},
+		{"missing argument", ownerID, &telego.Message{From: &telego.User{ID: ownerID}, Text: "/resetcount"}, "Укажи ID пользователя:", 1},
+		{"extra argument", ownerID, &telego.Message{From: &telego.User{ID: ownerID}, Text: "/resetcount 42 43"}, "Укажи ID пользователя:", 1},
+		{"invalid id", ownerID, &telego.Message{From: &telego.User{ID: ownerID}, Text: "/resetcount abc"}, "ID пользователя Telegram должен быть положительным целым числом.", 1},
+		{"zero id", ownerID, &telego.Message{From: &telego.User{ID: ownerID}, Text: "/resetcount 0"}, "ID пользователя Telegram должен быть положительным целым числом.", 1},
+		{"negative id", ownerID, &telego.Message{From: &telego.User{ID: ownerID}, Text: "/resetcount -42"}, "ID пользователя Telegram должен быть положительным целым числом.", 1},
+		{"overflow", ownerID, &telego.Message{From: &telego.User{ID: ownerID}, Text: "/resetcount 99999999999999999999"}, "ID пользователя Telegram должен быть положительным целым числом.", 1},
+		{"reset", ownerID, &telego.Message{From: &telego.User{ID: ownerID}, Text: "/resetcount 42"}, "Счётчик мата пользователя 42 сброшен до нуля.", 0},
+		{"bot mention", ownerID, &telego.Message{From: &telego.User{ID: ownerID}, Text: "/resetcount@mybot 42"}, "Счётчик мата пользователя 42 сброшен до нуля.", 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if err := resetSwearCount(ctx, db, 42); err != nil {
 				t.Fatal(err)
 			}
 			for _, id := range []int64{42, 43} {
-				if err := incrementSwearCount(ctx, db, id); err != nil {
+				if _, err := incrementSwearCount(ctx, db, id, 1); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -77,7 +77,7 @@ func TestResetCount(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := incrementSwearCount(ctx, db, 999); err != nil {
+	if _, err := incrementSwearCount(ctx, db, 999, 1); err != nil {
 		t.Fatal(err)
 	}
 	if count, err := getSwearCount(ctx, db, 999); err != nil || count != 1 {

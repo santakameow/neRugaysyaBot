@@ -71,7 +71,7 @@ func getSwearLeaderboard(ctx context.Context, db *sql.DB, chatID int64) ([]swear
 }
 
 func globalStatsMessages(entries []swearEntry) []string {
-	const heading = "🏆 <b>Top in chat:</b>\n\n"
+	const heading = "<b>Кто меньше всех ругается в чате:</b>\n\n"
 	// Bound even the encoded HTML to comfortably fit Telegram's 4096-character limit.
 	const maxLength = 4000
 	var messages []string
@@ -79,9 +79,9 @@ func globalStatsMessages(entries []swearEntry) []string {
 	for i, entry := range entries {
 		name := entry.name
 		if name == "" {
-			name = fmt.Sprintf("User %d", entry.userID)
+			name = fmt.Sprintf("Пользователь %d", entry.userID)
 		}
-		line := fmt.Sprintf("%d. <a href=\"tg://user?id=%d\">%s</a> — %d swears\n", i+1, entry.userID, html.EscapeString(name), entry.count)
+		line := fmt.Sprintf("%d. <a href=\"tg://user?id=%d\">%s</a> — %d\n", i+1, entry.userID, html.EscapeString(name), entry.count)
 		if len(message)+len(line) > maxLength {
 			messages = append(messages, message)
 			message = heading
@@ -89,7 +89,7 @@ func globalStatsMessages(entries []swearEntry) []string {
 		message += line
 	}
 	if len(entries) == 0 {
-		return []string{"No observed chat members with swear statistics yet."}
+		return []string{"Пока нет статистики по участникам этого чата"}
 	}
 	return append(messages, message)
 }

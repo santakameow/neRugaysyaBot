@@ -49,9 +49,9 @@ func TestObservedGlobalStats(t *testing.T) {
 		t.Fatal(err)
 	}
 	messages := globalStatsMessages(entries)
-	want := "🏆 <b>Top in chat:</b>\n\n" +
-		"1. <a href=\"tg://user?id=2\">Bob</a> — 0 swears\n" +
-		"2. <a href=\"tg://user?id=1\">&lt;Alice&gt; &amp; Co</a> — 3 swears\n"
+	want := "🏆 <b>Кто меньше всех ругается в чате:</b>\n\n" +
+		"1. <a href=\"tg://user?id=2\">Bob</a> — 0\n" +
+		"2. <a href=\"tg://user?id=1\">&lt;Alice&gt; &amp; Co</a> — 3\n"
 	if len(messages) != 1 || messages[0] != want {
 		t.Fatalf("unexpected messages: %q", messages)
 	}
@@ -68,7 +68,7 @@ func TestObservedGlobalStats(t *testing.T) {
 }
 
 func TestGlobalStatsFormatting(t *testing.T) {
-	if messages := globalStatsMessages(nil); len(messages) != 1 || !strings.Contains(messages[0], "No observed") {
+	if messages := globalStatsMessages(nil); len(messages) != 1 || messages[0] != "Пока нет статистики по участникам этого чата." {
 		t.Fatalf("unexpected empty response: %q", messages)
 	}
 	var entries []swearEntry
@@ -80,14 +80,14 @@ func TestGlobalStatsFormatting(t *testing.T) {
 		t.Fatal("expected multiple messages")
 	}
 	for _, message := range messages {
-		if len(message) > 4000 || !strings.HasSuffix(message, "swears\n") {
+		if len(message) > 4000 || !strings.HasSuffix(message, " — 0\n") {
 			t.Fatalf("invalid message: %q", message)
 		}
 	}
 	if !strings.Contains(messages[len(messages)-1], "200. <a") {
 		t.Fatal("ranking was truncated or numbering restarted")
 	}
-	if message := globalStatsMessages([]swearEntry{{userID: 42}})[0]; !strings.Contains(message, ">User 42</a>") {
+	if message := globalStatsMessages([]swearEntry{{userID: 42}})[0]; !strings.Contains(message, ">Пользователь 42</a>") {
 		t.Fatal("missing fallback name")
 	}
 }

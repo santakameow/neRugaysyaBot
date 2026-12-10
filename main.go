@@ -77,7 +77,7 @@ func startBot(botToken string, db *sql.DB) error {
 		StatsRequestsTotal.Inc()
 		chat := update.Message.Chat
 		if chat.Type != "group" && chat.Type != "supergroup" {
-			_, err := bot.SendMessage(ctx, tu.Message(tu.ID(chat.ID), "Use /globalstats in a group chat."))
+			_, err := bot.SendMessage(ctx, tu.Message(tu.ID(chat.ID), "Команда /globalstats работает только в групповых чатах."))
 			return err
 		}
 		entries, err := getSwearLeaderboard(ctx, db, chat.ID)
@@ -110,11 +110,28 @@ func startBot(botToken string, db *sql.DB) error {
 			ctx,
 			tu.Messagef(
 				tu.ID(update.Message.Chat.ID),
-				"%s, your swear count is: %d", update.Message.From.FirstName, swears,
+				"%s, твой счётчик мата: %d.", update.Message.From.FirstName, swears,
 			),
 		)
 		return nil
 	}, th.CommandEqual("stats"))
+
+	bh.Handle(func(ctx *th.Context, update telego.Update) error {
+		msg := update.Message
+		if msg == nil || msg.From == nil || msg.SenderChat != nil {
+			return nil
+		}
+		StatsRequestsTotal.Inc()
+		count, err := getSwearCount(ctx, db, msg.From.ID)
+		if err != nil {
+			DBErrorsTotal.Inc()
+			return fmt.Errorf("failed to get achievements: %w", err)
+		}
+		_, err = bot.SendMessage(ctx, tu.Message(tu.ID(msg.Chat.ID), achievementProgress(count)).WithReplyParameters(&telego.ReplyParameters{
+			MessageID: msg.MessageID,
+		}))
+		return err
+	}, th.CommandEqual("achievements"))
 
 	// handle any messages
 	bh.Handle(func(ctx *th.Context, update telego.Update) error {
@@ -123,26 +140,31 @@ func startBot(botToken string, db *sql.DB) error {
 		}
 		MessagesTotal.Inc()
 		// send message if bad word detected
-		if IsProfane(update.Message.Text) {
+		if hits := FindProfanity(update.Message.Text); len(hits) > 0 {
 			ProfaneTotal.Inc()
-			fmt.Printf("profane message from %d: %q hits=%v\n", update.Message.From.ID, update.Message.Text, FindProfanity(update.Message.Text))
-			err := incrementSwearCount(ctx, db, update.Message.From.ID)
+			fmt.Printf("profane message from %d: %q hits=%v\n", update.Message.From.ID, update.Message.Text, hits)
+			count, err := incrementSwearCount(ctx, db, update.Message.From.ID, len(hits))
 			if err != nil {
 				DBErrorsTotal.Inc()
 				fmt.Printf("failed to increment swear count: %s\n", err)
 			}
 
-			if rand.Float32() > replyChance {
-				fmt.Println("reply skipped by chance")
-				return nil
+			name := update.Message.From.FirstName
+			var reply string
+			if err == nil {
+				reply = achievementReply(name, count-len(hits), count)
+			}
+			if reply == "" {
+				if rand.Float32() > replyChance {
+					fmt.Println("reply skipped by chance")
+					return nil
+				}
+				reply = fmt.Sprintf("%s, не ругайся!", name)
 			}
 
 			_, err = bot.SendMessage(
 				ctx,
-				tu.Messagef(
-					tu.ID(update.Message.Chat.ID),
-					"%s, не ругайся!", update.Message.From.FirstName,
-				).WithReplyParameters(&telego.ReplyParameters{
+				tu.Message(tu.ID(update.Message.Chat.ID), reply).WithReplyParameters(&telego.ReplyParameters{
 					MessageID: update.Message.MessageID,
 				}))
 			if err != nil {

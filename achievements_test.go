@@ -1,14 +1,45 @@
 package main
 
 import (
+	"context"
+	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/mymmrac/telego"
 )
+
+func TestHandleAchievements(t *testing.T) {
+	ctx := context.Background()
+	db, err := InitDB(filepath.Join(t.TempDir(), "stats.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+
+	msg := &telego.Message{From: &telego.User{ID: 42}}
+	reply, err := handleAchievements(ctx, db, msg)
+	if err != nil || !strings.Contains(reply, "Первый мат - 0/1") {
+		t.Fatalf("new user: reply=%q err=%v", reply, err)
+	}
+	if _, err := incrementSwearCount(ctx, db, 42, 1); err != nil {
+		t.Fatal(err)
+	}
+	reply, err = handleAchievements(ctx, db, msg)
+	if err != nil || !strings.Contains(reply, "Первый мат - открыто") {
+		t.Fatalf("known user: reply=%q err=%v", reply, err)
+	}
+	msg.SenderChat = &telego.Chat{ID: -123}
+	reply, err = handleAchievements(ctx, db, msg)
+	if err != nil || !strings.Contains(reply, "от своего имени") {
+		t.Fatalf("anonymous sender: reply=%q err=%v", reply, err)
+	}
+}
 
 func TestAchievementReply(t *testing.T) {
 	for _, a := range achievements {
 		reply := achievementReply("Саша", a.count-1, a.count)
-		if !strings.Contains(reply, "Саша") || !strings.Contains(reply, "«"+a.title+"»") {
+		if !strings.HasPrefix(reply, "Саша, открыта ") || !strings.HasSuffix(reply, ": "+a.title) {
 			t.Errorf("unexpected reply for %d: %q", a.count, reply)
 		}
 	}
@@ -21,20 +52,20 @@ func TestAchievementReply(t *testing.T) {
 
 func TestAchievementReplyIncludesMultipleUnlocks(t *testing.T) {
 	reply := achievementReply("Саша", 0, 68)
-	if !strings.Contains(reply, "«Первый мат»") || !strings.Contains(reply, "«67»") {
+	if reply != "Саша, открыта ачивка: Первый мат\nСаша, открыта секретная ачивка: 67" {
 		t.Fatalf("expected both achievements, got %q", reply)
 	}
 }
 
 func TestAchievementProgress(t *testing.T) {
 	for _, a := range achievements {
-		title := "«" + a.title + "»"
+		prefix := "\n" + a.title + " - "
 		before := achievementProgress(a.count - 1)
-		if strings.Contains(before, title) == a.secret {
-			t.Errorf("unexpected visibility before unlocking %s", title)
+		if strings.Contains(before, prefix) == a.secret {
+			t.Errorf("unexpected visibility before unlocking %s", a.title)
 		}
-		if after := achievementProgress(a.count); !strings.Contains(after, "✅ "+title) {
-			t.Errorf("missing unlocked %s", title)
+		if after := achievementProgress(a.count); !strings.Contains(after, prefix+"открыто") {
+			t.Errorf("missing unlocked %s", a.title)
 		}
 	}
 }

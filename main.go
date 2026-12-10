@@ -118,17 +118,18 @@ func startBot(botToken string, db *sql.DB) error {
 
 	bh.Handle(func(ctx *th.Context, update telego.Update) error {
 		msg := update.Message
-		if msg == nil || msg.From == nil || msg.SenderChat != nil {
-			return nil
-		}
 		StatsRequestsTotal.Inc()
-		count, err := getSwearCount(ctx, db, msg.From.ID)
+		reply, err := handleAchievements(ctx, db, msg)
 		if err != nil {
 			DBErrorsTotal.Inc()
 			return fmt.Errorf("failed to get achievements: %w", err)
 		}
-		_, err = bot.SendMessage(ctx, tu.Message(tu.ID(msg.Chat.ID), achievementProgress(count)).WithReplyParameters(&telego.ReplyParameters{
-			MessageID: msg.MessageID,
+		if reply == "" {
+			return nil
+		}
+		_, err = bot.SendMessage(ctx, tu.Message(tu.ID(msg.Chat.ID), reply).WithReplyParameters(&telego.ReplyParameters{
+			MessageID:                msg.MessageID,
+			AllowSendingWithoutReply: true,
 		}))
 		return err
 	}, th.CommandEqual("achievements"))

@@ -49,7 +49,7 @@ func TestObservedGlobalStats(t *testing.T) {
 		t.Fatal(err)
 	}
 	messages := globalStatsMessages(entries)
-	want := "🏆 <b>Кто меньше всех ругается в чате:</b>\n\n" +
+	want := "<b>Кто меньше всех ругается в чате:</b>\n\n" +
 		"1. <a href=\"tg://user?id=2\">Bob</a> — 0\n" +
 		"2. <a href=\"tg://user?id=1\">&lt;Alice&gt; &amp; Co</a> — 3\n"
 	if len(messages) != 1 || messages[0] != want {
@@ -68,7 +68,7 @@ func TestObservedGlobalStats(t *testing.T) {
 }
 
 func TestGlobalStatsFormatting(t *testing.T) {
-	if messages := globalStatsMessages(nil); len(messages) != 1 || messages[0] != "Пока нет статистики по участникам этого чата." {
+	if messages := globalStatsMessages(nil); len(messages) != 1 || messages[0] != "Пока нет статистики по участникам этого чата" {
 		t.Fatalf("unexpected empty response: %q", messages)
 	}
 	var entries []swearEntry

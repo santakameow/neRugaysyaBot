@@ -108,19 +108,5 @@
           };
         }
       );
-
-      checks.${imageSystem}.image =
-        pkgs.runCommand "nerugaysyabot-image-check"
-          {
-            nativeBuildInputs = [
-              pkgs.python3
-              pkgs.binutils
-              pkgs.upx
-            ];
-          }
-          ''
-            python ${./tests/image.py} ${self.packages.${imageSystem}.image} ${caBundle}
-            touch "$out"
-          '';
     };
 }

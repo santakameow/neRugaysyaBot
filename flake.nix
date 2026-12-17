@@ -90,13 +90,7 @@
             '';
             config = {
               Entrypoint = [ "/bin/nerugaysyabot" ];
-              WorkingDir = "/data";
-              Env = [
-                "DB_PATH=/data/stats.db"
-                "METRICS_ADDR=:2112"
-                "SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt"
-              ];
-              ExposedPorts."2112/tcp" = { };
+              Env = [ "DB_PATH=/data/stats.db" ];
             };
           };
         }

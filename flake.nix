@@ -71,15 +71,8 @@
             vendorHash = "sha256-fws/s4VtJ9Uexk+djA1CGhEjljfCdYbGICLRTSZSiUo=";
             subPackages = [ "." ];
             env.CGO_ENABLED = "0";
-            tags = [
-              "netgo"
-              "osusergo"
-              "stdjson"
-            ];
-            ldflags = [
-              "-s"
-              "-w"
-            ];
+            tags = [ "stdjson" ];
+            ldflags = [ "-s" ];
             # buildGoModule also sets -trimpath and an empty build ID.
           };
         }

@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/signal"
 	"strconv"
+	"strings"
 	"syscall"
 
 	"github.com/joho/godotenv"
@@ -28,6 +29,11 @@ func init() {
 	telego.SetJSONUnmarshal(json.Unmarshal)
 }
 
+func commandForOtherBot(text, botUsername string) bool {
+	_, target, _ := tu.ParseCommandPayload(text)
+	return target != "" && !strings.EqualFold(target, botUsername)
+}
+
 // start telegram bot with specified token
 func startBot(botToken string, db *sql.DB) error {
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -40,6 +46,11 @@ func startBot(botToken string, db *sql.DB) error {
 	bot, err := telego.NewBot(botToken)
 	if err != nil {
 		return err
+	}
+
+	me, err := bot.GetMe(ctx)
+	if err != nil {
+		return fmt.Errorf("failed to get bot username: %w", err)
 	}
 
 	// get updates
@@ -182,6 +193,9 @@ func startBot(botToken string, db *sql.DB) error {
 		if err := trackChatUsers(ctx, db, update.Message); err != nil {
 			DBErrorsTotal.Inc()
 			fmt.Printf("failed to track chat users: %s\n", err)
+		}
+		if update.Message != nil && commandForOtherBot(update.Message.Text, me.Username) {
+			return
 		}
 		if err := bh.HandleUpdate(ctx, bot, update); err != nil {
 			fmt.Printf("failed to handle update %d: %s\n", update.UpdateID, err)

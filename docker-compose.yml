@@ -1,7 +1,8 @@
 services:
   nerugaysyabot:
-    build: .
     image: sakameow/nerugaysyabot:latest
+    platform: linux/amd64
+    pull_policy: never
     container_name: nerugaysyabot
     restart: unless-stopped
     mem_limit: 256m

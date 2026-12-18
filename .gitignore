@@ -4,3 +4,6 @@
 *.exe
 
 *.db
+
+result
+result-*

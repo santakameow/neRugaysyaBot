@@ -1,9 +1,7 @@
 {
-  description = "go develop";
+  description = "ne Rugaysya Bot and minimal Linux amd64 container";
 
-  inputs = {
-    nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
-  };
+  inputs.nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
 
   outputs =
     { self, nixpkgs }:
@@ -11,20 +9,31 @@
       systems = [
         "x86_64-linux"
         "aarch64-linux"
-        "x86_64-darwin"
         "aarch64-darwin"
       ];
-
       forAllSystems = nixpkgs.lib.genAttrs systems;
+      imageSystem = "x86_64-linux";
+      pkgs = nixpkgs.legacyPackages.${imageSystem};
+      bot = self.packages.${imageSystem}.default;
+      caBundle = "${pkgs.cacert}/etc/ssl/certs/ca-no-trust-rules-bundle.crt";
 
-      # The locked nixpkgs only provides Go 1.27rc1; use the stable release.
-      goFor = pkgs: pkgs.go_1_27.overrideAttrs {
-        version = "1.27.3";
-        src = pkgs.fetchurl {
-          url = "https://go.dev/dl/go1.27.3.src.tar.gz";
-          hash = "sha256-bndJA1zzYPBrJXXRYup535/ajvZxiJ5cN1+OUHd/Jrs=";
-        };
-      };
+      # Copy files, not symlinks into the store: no Nix runtime closure is needed.
+      containerRoot =
+        pkgs.runCommand "nerugaysyabot-root"
+          {
+            nativeBuildInputs = [ pkgs.upx ];
+            allowedReferences = [ ];
+          }
+          ''
+            mkdir -p "$out/bin" "$out/etc/ssl/certs" "$out/data" "$out/tmp"
+            cp ${bot}/bin/neRugaysyaBot "$out/bin/nerugaysyabot"
+            chmod u+w "$out/bin/nerugaysyabot"
+            upx --ultra-brute --lzma "$out/bin/nerugaysyabot"
+            upx --test "$out/bin/nerugaysyabot"
+            # Keep every standard PEM trust anchor, but omit human-readable labels.
+            awk '/^-----BEGIN CERTIFICATE-----$/,/^-----END CERTIFICATE-----$/' \
+              ${caBundle} > "$out/etc/ssl/certs/ca-certificates.crt"
+          '';
     in
     {
       devShells = forAllSystems (
@@ -35,7 +44,7 @@
         {
           default = pkgs.mkShell {
             packages = with pkgs; [
-              (goFor pkgs)
+              go_1_27
               gopls
             ];
           };
@@ -48,12 +57,41 @@
           pkgs = nixpkgs.legacyPackages.${system};
         in
         {
-          default = (pkgs.buildGoModule.override { go = goFor pkgs; }) {
+          default = pkgs.buildGo127Module {
             pname = "NeRugaysyaBot";
             version = "0.0.1";
-            src = ./.;
+            src = nixpkgs.lib.fileset.toSource {
+              root = ./.;
+              fileset = nixpkgs.lib.fileset.unions [
+                ./go.mod
+                ./go.sum
+                (nixpkgs.lib.fileset.fileFilter (file: file.hasExt "go") ./.)
+              ];
+            };
             vendorHash = "sha256-fws/s4VtJ9Uexk+djA1CGhEjljfCdYbGICLRTSZSiUo=";
-            buildInputs = [ ];
+            subPackages = [ "." ];
+            env.CGO_ENABLED = "0";
+            tags = [ "stdjson" ];
+            ldflags = [ "-s" ];
+            # buildGoModule also sets -trimpath and an empty build ID.
+          };
+        }
+        // nixpkgs.lib.optionalAttrs (system == imageSystem) {
+          inherit containerRoot;
+          image = pkgs.dockerTools.buildImage {
+            name = "sakameow/nerugaysyabot";
+            tag = "latest";
+            architecture = "amd64";
+            copyToRoot = containerRoot;
+            # The Nix store normalizes permissions; restore writable directories in the layer.
+            extraCommands = ''
+              chmod 755 data
+              chmod 1777 tmp
+            '';
+            config = {
+              Entrypoint = [ "/bin/nerugaysyabot" ];
+              Env = [ "DB_PATH=/data/stats.db" ];
+            };
           };
         }
       );
